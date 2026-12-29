@@ -1,0 +1,10 @@
+{
+  "name": "Remix My AI Agent",
+  "description": "A Hindi, Hinglish, and English voice AI agent web dashboard paired with a secure standalone Windows desktop companion application.",
+  "requestFramePermissions": [
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

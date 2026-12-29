@@ -1,0 +1,40 @@
+{
+  "companion_port": 8765,
+  "language": "hi-IN",
+  "voice_style": "Friendly",
+  "answer_length": "short",
+  "require_approval": true,
+  "speak_responses": true,
+  "use_online_hindi_tts": true,
+  "mic_sensitivity": 300,
+  "silence_duration_sec": 0.65,
+  "approved_save_folder": "",
+  "floating_widget_enabled": true,
+  "remote_relay_url": "",
+  "permissions": {
+    "allow_paint_control": true,
+    "allow_document_save": true,
+    "allow_downloads_video": true,
+    "allow_screen_read": true,
+    "allow_remote_tasks": false
+  },
+  "zeva_prefs": {
+    "size": 1.0,
+    "glowIntensity": 0.78,
+    "eyeColor": "cyan",
+    "accentColor": "cyan_purple",
+    "motionMode": "normal",
+    "movementSpeed": 0.75,
+    "hoverEnabled": true,
+    "reducedMotion": false,
+    "personalityMode": "friendly",
+    "emotionAdaptation": true,
+    "wakeMode": "push_to_talk",
+    "speechRate": 1.0
+  },
+  "allowed_origins": [
+    "http://localhost:3000",
+    "http://127.0.0.1:3000"
+  ],
+  "note": "Do NOT place GEMINI_API_KEY or remote device tokens in this file! Enter them inside the desktop app Settings window so they are saved in Windows Credential Manager."
+}

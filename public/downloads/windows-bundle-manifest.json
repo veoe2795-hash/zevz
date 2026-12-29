@@ -1,0 +1,84 @@
+{
+  "filename": "MyAIAgent-Windows-Source.zip",
+  "zipBytes": 537870,
+  "fileCount": 15,
+  "verified": true,
+  "builtAt": "2026-12-29T13:56:47.776Z",
+  "files": [
+    {
+      "name": "desktop_app.py",
+      "bytes": 119328,
+      "required": true
+    },
+    {
+      "name": "companion_server.py",
+      "bytes": 24614,
+      "required": true
+    },
+    {
+      "name": "computer_use.py",
+      "bytes": 48269,
+      "required": true
+    },
+    {
+      "name": "browser_workflows.py",
+      "bytes": 15836,
+      "required": true
+    },
+    {
+      "name": "actions.py",
+      "bytes": 28814,
+      "required": true
+    },
+    {
+      "name": "zeva_robot.py",
+      "bytes": 36797,
+      "required": true
+    },
+    {
+      "name": "zeva_robot_spec.json",
+      "bytes": 15502,
+      "required": true
+    },
+    {
+      "name": "requirements.txt",
+      "bytes": 957,
+      "required": true
+    },
+    {
+      "name": "config.example.json",
+      "bytes": 1150,
+      "required": true
+    },
+    {
+      "name": "start.bat",
+      "bytes": 1134,
+      "required": true
+    },
+    {
+      "name": "build_exe.bat",
+      "bytes": 2021,
+      "required": true
+    },
+    {
+      "name": "installer.iss",
+      "bytes": 2000,
+      "required": true
+    },
+    {
+      "name": "README-HINDI.md",
+      "bytes": 10973,
+      "required": true
+    },
+    {
+      "name": "assets/ai_robot_avatar.jpg",
+      "bytes": 464823,
+      "required": false
+    },
+    {
+      "name": "test_companion.py",
+      "bytes": 31527,
+      "required": false
+    }
+  ]
+}

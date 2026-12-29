@@ -1,0 +1,37 @@
+# Core GUI (dark navy modern desktop theme + floating circular icon)
+customtkinter>=5.2.2
+Pillow>=10.4.0
+
+# Gemini AI integration
+google-genai>=1.0.0
+
+# Secure Windows Credential Manager storage (no plaintext API keys)
+keyring>=25.2.0
+
+# Voice Recognition (Hindi / Hinglish / English)
+SpeechRecognition>=3.10.4
+PyAudio>=0.2.14
+
+# Text-to-Speech (Hindi spoken responses)
+pyttsx3>=2.90
+gTTS>=2.5.1
+pygame>=2.6.0
+
+# Safe desktop automation for Paint drawing (failsafe enabled)
+pyautogui>=0.9.54
+
+# Optional system tray icon support (falls back gracefully if omitted)
+pystray>=0.19.5
+
+# Optional Windows EXE builder (used only by build_exe.bat / CI)
+pyinstaller>=6.10.0
+
+# Optional native Microsoft Office writers (uncomment if you want .docx / .xlsx / .pptx export)
+# python-docx>=1.1.2
+# openpyxl>=3.1.5
+# python-pptx>=1.0.2
+
+# Optional semantic Windows UI Automation, OCR, and browser automation
+# pywinauto>=0.6.8
+# pytesseract>=0.3.13
+# playwright>=1.49.0

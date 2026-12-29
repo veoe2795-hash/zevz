@@ -1,0 +1,86 @@
+name: Build Windows Companion Installer
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'windows_companion/**'
+      - '.github/workflows/build-windows.yml'
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: windows_companion
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Python dependencies & PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pyinstaller
+
+      - name: Run companion unit tests
+        run: python -m unittest test_companion.py
+
+      - name: Verify required robot assets
+        shell: pwsh
+        run: |
+          $required = @('desktop_app.py', 'companion_server.py', 'computer_use.py', 'browser_workflows.py', 'actions.py', 'zeva_robot.py', 'zeva_robot_spec.json', 'config.example.json', 'README-HINDI.md', 'assets/ai_robot_avatar.jpg')
+          foreach ($f in $required) {
+            if (-not (Test-Path $f)) { throw "Missing required companion file: $f" }
+          }
+
+      - name: Build MyAIAgent.exe with PyInstaller
+        run: |
+          pyinstaller --noconfirm --clean `
+            --name "MyAIAgent" `
+            --windowed `
+            --onedir `
+            --collect-all customtkinter `
+            --collect-all speech_recognition `
+            --hidden-import keyring.backends.Windows `
+            --hidden-import pyttsx3.drivers `
+            --hidden-import pyttsx3.drivers.sapi5 `
+            --hidden-import pyautogui `
+            --hidden-import pystray `
+            --add-data "config.example.json;." `
+            --add-data "zeva_robot_spec.json;." `
+            --add-data "README-HINDI.md;." `
+            --add-data "assets;assets" `
+            desktop_app.py
+
+      - name: Validate PyInstaller output
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "dist/MyAIAgent/MyAIAgent.exe")) {
+            throw "Expected dist/MyAIAgent/MyAIAgent.exe was not generated."
+          }
+
+      - name: Install Inno Setup & Compile MyAIAgentSetup.exe
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss
+          if (-not (Test-Path "Output/MyAIAgentSetup.exe")) {
+            throw "Expected Output/MyAIAgentSetup.exe was not generated."
+          }
+          $hash = (Get-FileHash "Output/MyAIAgentSetup.exe" -Algorithm SHA256).Hash.ToLower()
+          "$hash  MyAIAgentSetup.exe" | Out-File -Encoding ascii "Output/MyAIAgentSetup.exe.sha256"
+
+      - name: Upload compiled Windows installer artifact & checksum
+        uses: actions/upload-artifact@v4
+        with:
+          name: MyAIAgentSetup-Windows
+          path: |
+            windows_companion/Output/MyAIAgentSetup.exe
+            windows_companion/Output/MyAIAgentSetup.exe.sha256
+          if-no-files-found: error

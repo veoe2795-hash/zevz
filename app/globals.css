@@ -1,0 +1,172 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: var(--font-plus-jakarta), var(--font-noto-devanagari), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+}
+
+:root {
+  color-scheme: dark;
+  --zeva-bg: #040712;
+  --zeva-bg-elevated: #0a1126;
+  --zeva-panel: rgba(10, 17, 38, 0.78);
+  --zeva-panel-solid: #0a1126;
+  --zeva-border: rgba(96, 165, 250, 0.16);
+  --zeva-border-strong: rgba(34, 211, 238, 0.34);
+  --zeva-text: #f1f5ff;
+  --zeva-text-secondary: #b7c7e8;
+  --zeva-text-muted: #7e94bb;
+  --zeva-cyan: #22d3ee;
+  --zeva-blue: #3b82f6;
+  --zeva-purple: #a855f7;
+}
+
+html,
+body {
+  background-color: var(--zeva-bg);
+  color: var(--zeva-text);
+  overflow-x: hidden;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+body {
+  background-image:
+    radial-gradient(ellipse 70% 45% at 20% 0%, rgba(59, 130, 246, 0.11), transparent 60%),
+    radial-gradient(ellipse 60% 45% at 88% 12%, rgba(168, 85, 247, 0.11), transparent 62%);
+  background-attachment: fixed;
+}
+
+.zeva-glass {
+  background: var(--zeva-panel);
+  border: 1px solid var(--zeva-border);
+  backdrop-filter: blur(16px);
+}
+
+.zeva-glass-strong {
+  background: rgba(9, 15, 34, 0.9);
+  border: 1px solid var(--zeva-border-strong);
+  backdrop-filter: blur(18px);
+}
+
+/* Light theme overrides (activated via html[data-theme='light']) */
+html[data-theme='light'] {
+  color-scheme: light;
+  --zeva-bg: #f4f7fd;
+  --zeva-bg-elevated: #ffffff;
+  --zeva-panel: rgba(255, 255, 255, 0.88);
+  --zeva-panel-solid: #ffffff;
+  --zeva-border: #cbd5e1;
+  --zeva-border-strong: #60a5fa;
+  --zeva-text: #0f172a;
+  --zeva-text-secondary: #334155;
+  --zeva-text-muted: #475569;
+}
+
+html[data-theme='light'],
+html[data-theme='light'] body {
+  background-color: var(--zeva-bg);
+  color: var(--zeva-text);
+  background-image:
+    radial-gradient(ellipse 65% 40% at 18% 0%, rgba(59, 130, 246, 0.08), transparent 60%),
+    radial-gradient(ellipse 55% 40% at 85% 10%, rgba(168, 85, 247, 0.08), transparent 60%);
+}
+
+html[data-theme='light'] .zeva-glass,
+html[data-theme='light'] .zeva-glass-strong {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: #cbd5e1;
+}
+
+/* Compatibility overrides for existing dark-coded sub-views */
+html[data-theme='light'] .bg-\[\#050B18\],
+html[data-theme='light'] .bg-\[\#050B18\]\/85 {
+  background-color: #f4f7fd !important;
+}
+
+html[data-theme='light'] .bg-\[\#081226\],
+html[data-theme='light'] .bg-\[\#060E1F\],
+html[data-theme='light'] .bg-\[\#0A1833\],
+html[data-theme='light'] .bg-\[\#0C1933\] {
+  background-color: #ffffff !important;
+}
+
+html[data-theme='light'] .bg-\[\#0B1730\],
+html[data-theme='light'] .bg-\[\#10203E\],
+html[data-theme='light'] .bg-\[\#12264B\] {
+  background-color: #e6eefb !important;
+}
+
+html[data-theme='light'] .border-\[\#162645\],
+html[data-theme='light'] .border-\[\#182947\],
+html[data-theme='light'] .border-\[\#14233F\],
+html[data-theme='light'] .border-\[\#1A2D52\],
+html[data-theme='light'] .border-\[\#1E335A\],
+html[data-theme='light'] .border-\[\#223963\] {
+  border-color: #cbd5e1 !important;
+}
+
+html[data-theme='light'] .text-\[\#F4F7FF\],
+html[data-theme='light'] .text-\[\#F1F5FF\],
+html[data-theme='light'] .text-\[\#E8EEFC\],
+html[data-theme='light'] .text-\[\#DCE8FF\],
+html[data-theme='light'] .text-slate-100,
+html[data-theme='light'] .text-slate-200 {
+  color: #0f172a !important;
+}
+
+html[data-theme='light'] .text-\[\#CFE0FF\],
+html[data-theme='light'] .text-\[\#C8D7F5\],
+html[data-theme='light'] .text-\[\#B7C7E8\],
+html[data-theme='light'] .text-\[\#9BB0D6\],
+html[data-theme='light'] .text-slate-300 {
+  color: #334155 !important;
+}
+
+html[data-theme='light'] .text-\[\#8FA3C8\],
+html[data-theme='light'] .text-\[\#7E94BB\],
+html[data-theme='light'] .text-\[\#6E86B0\],
+html[data-theme='light'] .text-\[\#6379A3\],
+html[data-theme='light'] .text-slate-400 {
+  color: #475569 !important;
+}
+
+html[data-theme='light'] .hover\:text-white:hover {
+  color: #0f172a !important;
+}
+
+html[data-theme='light'] .hover\:bg-\[\#10203E\]:hover {
+  background-color: #e2e8f0 !important;
+}
+
+/* Custom subtle scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #060b18;
+}
+html[data-theme='light'] ::-webkit-scrollbar-track {
+  background: #e2e8f0;
+}
+::-webkit-scrollbar-thumb {
+  background: #1f2e54;
+  border-radius: 4px;
+}
+html[data-theme='light'] ::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #2f4a85;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
