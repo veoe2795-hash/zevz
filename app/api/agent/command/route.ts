@@ -1,4 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
+import {
+  generateWithExternalProvider,
+  getSavedTaskRouting,
+  getServerProviderStatuses,
+  resolveTaskRoute,
+} from '@/lib/ai-providers';
 import { ai } from '@/lib/gemini';
 import { tryInstantCommandPlan } from '@/lib/fast-command-router';
 import { getConfiguredModels, withTransientRetry } from '@/lib/model-config';
@@ -110,11 +116,13 @@ function errorStatusFromException(err: unknown): { status: number; message: stri
 }
 
 export async function POST(req: NextRequest) {
-  if (!process.env.GEMINI_API_KEY) {
+  const providerStatuses = getServerProviderStatuses();
+  const hasAnyProvider = providerStatuses.some((p) => p.configured && p.capabilities.text);
+  if (!hasAnyProvider) {
     return NextResponse.json(
       {
         error:
-          'GEMINI_API_KEY is not configured on the server. Add it in AI Studio Settings > Secrets.',
+          'No AI provider secret is configured on the server. Add GEMINI_API_KEY (or OPENAI_API_KEY / ANTHROPIC_API_KEY / GROQ_API_KEY) in AI Studio Settings > Secrets.',
       },
       { status: 503 }
     );
@@ -216,6 +224,90 @@ export async function POST(req: NextRequest) {
   const { textModel, fastTextModel } = getConfiguredModels();
   const activeModel = answerLength === 'detailed' ? textModel : fastTextModel;
   const activeThinking = answerLength === 'detailed' ? 'low' : 'minimal';
+  const taskCategory = answerLength === 'detailed' ? 'reasoning' : 'fast_chat';
+  const route = resolveTaskRoute(taskCategory, getSavedTaskRouting(), providerStatuses);
+
+  // If the user routed this task to a configured non-Gemini provider, execute it server-side first
+  if (route.ready && route.provider !== 'gemini') {
+    const jsonContract =
+      'Respond ONLY with a valid JSON object containing keys: action_type (open_app|paint_draw|web_search|answer_question|create_document|open_downloads_video|browser_guide|read_screen|unsupported), target_app (paint|chrome|notepad|calculator|""), draw_shape (house|house_scene|tree|car|flower|star|circle|square|line|""), search_query, official_url, response_hi, response_en, plan_summary.';
+    const extRes = await generateWithExternalProvider({
+      providerId: route.provider,
+      model: route.model,
+      systemInstruction: `${fullSystem}\n\n${jsonContract}`,
+      userInput: fullInput,
+      jsonMode: true,
+      timeoutMs: 12_000,
+    });
+    if (extRes.ok && extRes.text) {
+      try {
+        const cleaned = extRes.text.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
+        const parsedExt = JSON.parse(cleaned) as Partial<AgentPlanResponse>;
+        const actionType: ActionType = ALLOWED_ACTION_SET.has(parsedExt.action_type || '')
+          ? (parsedExt.action_type as ActionType)
+          : 'answer_question';
+        return NextResponse.json(
+          {
+            action_type: actionType,
+            target_app: ALLOWED_APP_SET.has(parsedExt.target_app || '') ? parsedExt.target_app : '',
+            draw_shape: ALLOWED_SHAPE_SET.has(parsedExt.draw_shape || '') ? parsedExt.draw_shape : '',
+            search_query: typeof parsedExt.search_query === 'string' ? parsedExt.search_query.slice(0, 300) : '',
+            response_hi:
+              typeof parsedExt.response_hi === 'string' && parsedExt.response_hi.trim()
+                ? parsedExt.response_hi.trim()
+                : extRes.text.slice(0, 600),
+            response_en:
+              typeof parsedExt.response_en === 'string' && parsedExt.response_en.trim()
+                ? parsedExt.response_en.trim()
+                : extRes.text.slice(0, 400),
+            plan_summary:
+              typeof parsedExt.plan_summary === 'string' && parsedExt.plan_summary.trim()
+                ? parsedExt.plan_summary.trim()
+                : `Handled via ${extRes.providerId} (${extRes.model}).`,
+            sources: [],
+            knowledge_used: knowledgeTitles.length > 0 ? knowledgeTitles : undefined,
+            suggested_zeva_state:
+              actionType === 'paint_draw'
+                ? 'DRAWING'
+                : actionType === 'web_search'
+                ? 'SEARCHING'
+                : actionType === 'open_app' || actionType === 'create_document' || actionType === 'open_downloads_video'
+                ? 'WORKING'
+                : 'HAPPY',
+            latencyMs: Date.now() - reqStart,
+            modelUsed: `${extRes.providerId}:${extRes.model}`,
+            fastPath: false,
+          },
+          { headers: { 'X-Zeva-Route': `${extRes.providerId}:${extRes.model}` } }
+        );
+      } catch {
+        // Non-JSON reply still usable as a direct conversational answer
+        return NextResponse.json(
+          {
+            action_type: 'answer_question',
+            target_app: '',
+            draw_shape: '',
+            search_query: '',
+            response_hi: extRes.text.slice(0, 600),
+            response_en: extRes.text.slice(0, 400),
+            plan_summary: `Replied via ${extRes.providerId} (${extRes.model}).`,
+            sources: [],
+            suggested_zeva_state: 'HAPPY',
+            latencyMs: Date.now() - reqStart,
+            modelUsed: `${extRes.providerId}:${extRes.model}`,
+            fastPath: false,
+          },
+          { headers: { 'X-Zeva-Route': `${extRes.providerId}:${extRes.model}` } }
+        );
+      }
+    }
+    if (!process.env.GEMINI_API_KEY?.trim()) {
+      return NextResponse.json(
+        { error: extRes.error || `Configured provider (${route.provider}) failed and GEMINI_API_KEY is not set.` },
+        { status: 502 }
+      );
+    }
+  }
 
   try {
     const { result: interaction } = await withTransientRetry(

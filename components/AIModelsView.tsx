@@ -9,6 +9,8 @@ import {
   ShieldCheck,
   ArrowRightLeft,
   Save,
+  Copy,
+  Check,
 } from 'lucide-react';
 import {
   DEFAULT_TASK_ROUTING,
@@ -27,7 +29,16 @@ interface ProviderTestState {
 
 export function AIModelsView() {
   const [providers, setProviders] = useState<AIProviderInfo[]>([]);
-  const [activeModels, setActiveModels] = useState<{ text: string; live: string; tts: string } | null>(null);
+  const [activeModels, setActiveModels] = useState<{
+    fastText?: string;
+    text: string;
+    live: string;
+    tts: string;
+  } | null>(null);
+  const [featureReadiness, setFeatureReadiness] = useState<
+    Array<{ id: string; label: string; ready: boolean }>
+  >([]);
+  const [copiedEnv, setCopiedEnv] = useState<string | null>(null);
   const [routing, setRouting] = useState<TaskRoutingPreference[]>(DEFAULT_TASK_ROUTING);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -45,6 +56,9 @@ export function AIModelsView() {
         if (data?.ok) {
           setProviders(data.providers || []);
           setActiveModels(data.activeGeminiModels || null);
+          if (Array.isArray(data.featureReadiness)) {
+            setFeatureReadiness(data.featureReadiness);
+          }
           if (Array.isArray(data.routing) && data.routing.length > 0) {
             setRouting(data.routing);
           }
@@ -172,6 +186,7 @@ export function AIModelsView() {
           <div className="text-right text-xs text-[#b7c7e8] tabular-nums">
             <div className="font-medium text-cyan-300">Active Gemini Runtime</div>
             <div>
+              {activeModels.fastText ? `${activeModels.fastText} · ` : ''}
               {activeModels.text} · {activeModels.live} · {activeModels.tts}
             </div>
           </div>
@@ -180,18 +195,32 @@ export function AIModelsView() {
 
       <div className="flex items-start gap-2.5 rounded-xl border border-emerald-400/20 bg-emerald-500/5 px-4 py-3 text-xs text-emerald-100/90">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-        <span>
-          Security rule: Provider API keys are never typed or saved in browser code or
-          localStorage. Add server environment secrets (e.g.{' '}
-          <code className="font-mono">GEMINI_API_KEY</code>,{' '}
-          <code className="font-mono">OPENAI_API_KEY</code>,{' '}
-          <code className="font-mono">ANTHROPIC_API_KEY</code>,{' '}
-          <code className="font-mono">GROQ_API_KEY</code>,{' '}
-          <code className="font-mono">OPENROUTER_API_KEY</code>,{' '}
-          <code className="font-mono">OLLAMA_BASE_URL</code>) on the server, or store local keys
-          inside Windows Companion Settings.
-        </span>
+        <div className="space-y-1">
+          <div>
+            <strong>Website Keys (Secure Server Secrets):</strong> Website ke andar API key type karne ka box security ke liye disabled hai. Apni keys{' '}
+            <strong>AI Studio → Settings → Secrets</strong> mein neeche diye gaye exact variable names ke saath add karein — backend unhein har feature par automatically apply kar dega.
+          </div>
+          <div className="text-emerald-200/80">
+            <strong>Windows Desktop App:</strong> Desktop companion ke Settings mein aap directly Gemini API key daal sakte hain (Windows Credential Manager mein safely save hoti hai).
+          </div>
+        </div>
       </div>
+
+      {featureReadiness.length > 0 && (
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {featureReadiness.map((f) => (
+            <div
+              key={f.id}
+              className="flex items-center justify-between rounded-xl border border-blue-400/15 bg-[#0a1126]/65 px-3.5 py-2.5 text-xs"
+            >
+              <span className="text-[#dce8ff] font-medium">{f.label}</span>
+              <span className={f.ready ? 'text-emerald-400 font-medium' : 'text-amber-300'}>
+                {f.ready ? 'Ready' : 'Needs Secret'}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
 
       {error && (
         <div className="rounded-xl border border-rose-400/30 bg-rose-500/10 p-3 text-xs text-rose-200">
@@ -257,9 +286,30 @@ export function AIModelsView() {
                     </span>
                   </div>
                   <p className="mt-2 text-xs leading-relaxed text-[#7e94bb]">{provider.note}</p>
-                  <div className="mt-2.5 text-[11px] text-[#b7c7e8]">
-                    <span className="text-[#7e94bb]">Env var: </span>
-                    <code className="font-mono text-cyan-200">{provider.envVarName}</code>
+                  <div className="mt-2.5 flex items-center justify-between gap-2 text-[11px] text-[#b7c7e8]">
+                    <div>
+                      <span className="text-[#7e94bb]">Secret name: </span>
+                      <code className="font-mono text-cyan-200">{provider.envVarName}</code>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(provider.envVarName);
+                        setCopiedEnv(provider.envVarName);
+                        window.setTimeout(() => setCopiedEnv(null), 1500);
+                      }}
+                      className="inline-flex shrink-0 items-center gap-1 rounded border border-blue-400/20 bg-[#0f172a] px-2 py-0.5 text-[10px] text-[#cbd5e1] hover:border-cyan-400/40"
+                    >
+                      {copiedEnv === provider.envVarName ? (
+                        <>
+                          <Check className="h-3 w-3 text-emerald-400" /> Copied
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3" /> Copy
+                        </>
+                      )}
+                    </button>
                   </div>
                   <div className="mt-1 text-[11px] text-[#7e94bb]">
                     Capabilities: <span className="text-[#b7c7e8]">{caps.join(' · ')}</span>

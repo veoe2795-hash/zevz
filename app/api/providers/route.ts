@@ -20,19 +20,33 @@ const ai = new GoogleGenAI({
 export async function GET() {
   const models = getConfiguredModels();
   const providers = getServerProviderStatuses();
+  const routing = getSavedTaskRouting();
+  const hasAnyTextProvider = providers.some((p) => p.configured && p.capabilities.text);
+  const geminiReady = providers.some((p) => p.id === 'gemini' && p.configured);
+  const visionReady = providers.some((p) => p.configured && p.capabilities.vision);
+
   return NextResponse.json({
     ok: true,
     providers,
-    routing: getSavedTaskRouting(),
+    routing,
     defaultRouting: DEFAULT_TASK_ROUTING,
     activeGeminiModels: {
+      fastText: models.fastTextModel,
       text: models.textModel,
       live: models.liveModel,
       tts: models.ttsModel,
     },
+    featureReadiness: [
+      { id: 'chat', label: 'Chat & Commands', ready: hasAnyTextProvider },
+      { id: 'voice_live', label: 'Live Voice', ready: geminiReady },
+      { id: 'tts_speech', label: 'Hindi/Gujarati TTS', ready: geminiReady },
+      { id: 'vision', label: 'Screen Vision', ready: visionReady },
+      { id: 'workflows', label: 'Browser & Coding Workflows', ready: hasAnyTextProvider },
+      { id: 'documents', label: 'Document Studio', ready: hasAnyTextProvider },
+    ],
     warnings: models.warnings,
     securityNote:
-      'API keys are never sent to the browser. Configure provider keys strictly via server environment variables or Windows Credential Manager.',
+      'API keys are never entered or stored in the browser. Add server secrets in AI Studio -> Settings -> Secrets (or Windows Credential Manager in the desktop companion).',
   });
 }
 
@@ -70,15 +84,15 @@ export async function POST(request: Request) {
 
     if (!process.env.GEMINI_API_KEY?.trim()) {
       return NextResponse.json(
-        { ok: false, error: 'GEMINI_API_KEY is not configured in the server environment.' },
+        { ok: false, error: 'GEMINI_API_KEY is not configured in server Secrets.' },
         { status: 503 }
       );
     }
 
-    const { textModel } = getConfiguredModels();
+    const { fastTextModel, textModel } = getConfiguredModels();
     const start = Date.now();
     const interaction = await ai.interactions.create({
-      model: textModel,
+      model: fastTextModel,
       input: 'Reply with exactly: OK',
       store: false,
       generation_config: { thinking_level: 'minimal' },
@@ -89,8 +103,8 @@ export async function POST(request: Request) {
     return NextResponse.json({
       ok: true,
       providerId: 'gemini',
-      model: textModel,
-      discoveredModels: [textModel],
+      model: fastTextModel,
+      discoveredModels: [fastTextModel, textModel],
       latencyMs,
       sampleReply: reply || 'OK',
     });

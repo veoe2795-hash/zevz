@@ -64,7 +64,7 @@ export const AI_PROVIDER_DEFINITIONS: Omit<AIProviderInfo, 'configured' | 'runti
     name: 'Google Gemini (Built-in)',
     envVarName: 'GEMINI_API_KEY',
     defaultBaseUrl: 'https://generativelanguage.googleapis.com',
-    recommendedModels: ['gemini-helium', 'gemini-4-live', 'gemini-3.8-flash-lite-tts'],
+    recommendedModels: ['gemini-3.5-flash-lite', 'gemini-helium', 'gemini-4-live', 'gemini-3.8-flash-lite-tts'],
     capabilities: {
       text: true,
       streaming: true,
@@ -186,7 +186,7 @@ export const DEFAULT_TASK_ROUTING: TaskRoutingPreference[] = [
     label: 'Fast Chat',
     primaryProvider: 'gemini',
     fallbackProvider: 'groq',
-    selectedModel: 'gemini-helium',
+    selectedModel: 'gemini-3.5-flash-lite',
     description: 'Short Hinglish/Hindi/English everyday conversation.',
   },
   {
@@ -495,4 +495,246 @@ export async function testExternalProviderConnection(
     clearTimeout(timer);
   }
 }
+
+export interface ExternalTextResult {
+  ok: boolean;
+  providerId: Exclude<AIProviderId, 'gemini'>;
+  model: string;
+  text: string;
+  latencyMs: number;
+  error?: string;
+}
+
+/**
+ * Call a user-configured non-Gemini provider strictly on the server using process.env secrets.
+ * Never exposes or logs credentials. Used automatically when AI Models routing picks that provider.
+ */
+export async function generateWithExternalProvider(opts: {
+  providerId: Exclude<AIProviderId, 'gemini'>;
+  model?: string;
+  systemInstruction: string;
+  userInput: string;
+  jsonMode?: boolean;
+  timeoutMs?: number;
+}): Promise<ExternalTextResult> {
+  const start = Date.now();
+  const def = AI_PROVIDER_DEFINITIONS.find((p) => p.id === opts.providerId);
+  const model = (opts.model || def?.recommendedModels[0] || '').trim();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 15_000);
+
+  try {
+    if (opts.providerId === 'anthropic') {
+      const key = process.env.ANTHROPIC_API_KEY?.trim();
+      if (!key) {
+        return {
+          ok: false,
+          providerId: opts.providerId,
+          model,
+          text: '',
+          latencyMs: Date.now() - start,
+          error: 'ANTHROPIC_API_KEY is not set in server Secrets.',
+        };
+      }
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        signal: controller.signal,
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': key,
+          'anthropic-version': '2023-06-01',
+        },
+        body: JSON.stringify({
+          model: model || 'claude-sonnet-4-20250514',
+          max_tokens: 700,
+          system: opts.systemInstruction,
+          messages: [{ role: 'user', content: opts.userInput }],
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        content?: Array<{ type?: string; text?: string }>;
+        error?: { message?: string };
+      };
+      if (!res.ok) {
+        return {
+          ok: false,
+          providerId: opts.providerId,
+          model,
+          text: '',
+          latencyMs: Date.now() - start,
+          error: data.error?.message || `Anthropic HTTP ${res.status}`,
+        };
+      }
+      const text = (data.content || [])
+        .filter((c) => c.type === 'text' && typeof c.text === 'string')
+        .map((c) => c.text!)
+        .join('\n')
+        .trim();
+      return {
+        ok: Boolean(text),
+        providerId: opts.providerId,
+        model: model || 'claude-sonnet-4-20250514',
+        text,
+        latencyMs: Date.now() - start,
+      };
+    }
+
+    if (opts.providerId === 'ollama') {
+      const raw = process.env.OLLAMA_BASE_URL?.trim();
+      if (!raw) {
+        return {
+          ok: false,
+          providerId: opts.providerId,
+          model,
+          text: '',
+          latencyMs: Date.now() - start,
+          error: 'OLLAMA_BASE_URL is not set.',
+        };
+      }
+      const check = validateProviderBaseUrl(raw, true);
+      if (!check.ok || !check.url) {
+        return {
+          ok: false,
+          providerId: opts.providerId,
+          model,
+          text: '',
+          latencyMs: Date.now() - start,
+          error: check.error || 'Invalid OLLAMA_BASE_URL.',
+        };
+      }
+      const res = await fetch(`${check.url}/api/chat`, {
+        method: 'POST',
+        signal: controller.signal,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: model || 'llama3.2',
+          stream: false,
+          format: opts.jsonMode ? 'json' : undefined,
+          messages: [
+            { role: 'system', content: opts.systemInstruction },
+            { role: 'user', content: opts.userInput },
+          ],
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        message?: { content?: string };
+        error?: string;
+      };
+      if (!res.ok) {
+        return {
+          ok: false,
+          providerId: opts.providerId,
+          model,
+          text: '',
+          latencyMs: Date.now() - start,
+          error: data.error || `Ollama HTTP ${res.status}`,
+        };
+      }
+      const text = String(data.message?.content || '').trim();
+      return {
+        ok: Boolean(text),
+        providerId: opts.providerId,
+        model: model || 'llama3.2',
+        text,
+        latencyMs: Date.now() - start,
+      };
+    }
+
+    // OpenAI-compatible family: openai, groq, openrouter, custom_openai
+    let url = '';
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (opts.providerId === 'openai') {
+      const key = process.env.OPENAI_API_KEY?.trim();
+      if (!key) {
+        return { ok: false, providerId: opts.providerId, model, text: '', latencyMs: Date.now() - start, error: 'OPENAI_API_KEY is not set in server Secrets.' };
+      }
+      url = 'https://api.openai.com/v1/chat/completions';
+      headers.Authorization = `Bearer ${key}`;
+    } else if (opts.providerId === 'groq') {
+      const key = process.env.GROQ_API_KEY?.trim();
+      if (!key) {
+        return { ok: false, providerId: opts.providerId, model, text: '', latencyMs: Date.now() - start, error: 'GROQ_API_KEY is not set in server Secrets.' };
+      }
+      url = 'https://api.groq.com/openai/v1/chat/completions';
+      headers.Authorization = `Bearer ${key}`;
+    } else if (opts.providerId === 'openrouter') {
+      const key = process.env.OPENROUTER_API_KEY?.trim();
+      if (!key) {
+        return { ok: false, providerId: opts.providerId, model, text: '', latencyMs: Date.now() - start, error: 'OPENROUTER_API_KEY is not set in server Secrets.' };
+      }
+      url = 'https://openrouter.ai/api/v1/chat/completions';
+      headers.Authorization = `Bearer ${key}`;
+    } else {
+      const raw = process.env.CUSTOM_AI_BASE_URL?.trim();
+      if (!raw) {
+        return { ok: false, providerId: opts.providerId, model, text: '', latencyMs: Date.now() - start, error: 'CUSTOM_AI_BASE_URL is not set in server Secrets.' };
+      }
+      const check = validateProviderBaseUrl(raw, true);
+      if (!check.ok || !check.url) {
+        return { ok: false, providerId: opts.providerId, model, text: '', latencyMs: Date.now() - start, error: check.error || 'Invalid CUSTOM_AI_BASE_URL.' };
+      }
+      url = `${check.url}/chat/completions`;
+      const key = process.env.CUSTOM_AI_API_KEY?.trim();
+      if (key) headers.Authorization = `Bearer ${key}`;
+    }
+
+    const payload: Record<string, unknown> = {
+      model: model || def?.recommendedModels[0] || 'gpt-4.1-mini',
+      messages: [
+        { role: 'system', content: opts.systemInstruction },
+        { role: 'user', content: opts.userInput },
+      ],
+      max_tokens: 700,
+    };
+    if (opts.jsonMode && opts.providerId !== 'openrouter') {
+      payload.response_format = { type: 'json_object' };
+    }
+
+    const res = await fetch(url, {
+      method: 'POST',
+      signal: controller.signal,
+      headers,
+      body: JSON.stringify(payload),
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      choices?: Array<{ message?: { content?: string } }>;
+      error?: { message?: string };
+    };
+    if (!res.ok) {
+      return {
+        ok: false,
+        providerId: opts.providerId,
+        model,
+        text: '',
+        latencyMs: Date.now() - start,
+        error: data.error?.message || `Provider HTTP ${res.status}`,
+      };
+    }
+    const text = String(data.choices?.[0]?.message?.content || '').trim();
+    return {
+      ok: Boolean(text),
+      providerId: opts.providerId,
+      model: String(payload.model),
+      text,
+      latencyMs: Date.now() - start,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      providerId: opts.providerId,
+      model,
+      text: '',
+      latencyMs: Date.now() - start,
+      error:
+        err instanceof Error && err.name === 'AbortError'
+          ? 'Provider request timed out.'
+          : err instanceof Error
+          ? err.message.slice(0, 180)
+          : 'External provider request failed.',
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 
